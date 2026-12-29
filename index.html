@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10243a">
+<link rel="manifest" href="manifest.json">
+<title>EmpregoBot AI</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1725;--panel:#13263a;--line:#29435d;--text:#f4f7fb;--muted:#a9bbcc;--accent:#42d3a5}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#10243a,#08121e);font:16px system-ui,sans-serif;color:var(--text);min-height:100vh}
+main{max-width:760px;margin:auto;padding:22px 16px 48px}.brand{display:flex;align-items:center;gap:12px;margin-bottom:20px}.logo{width:52px;height:52px;border-radius:16px;background:#1e4d5a;display:grid;place-items:center;font-size:28px}
+h1{font-size:25px;margin:0}.sub,.small{color:var(--muted);font-size:14px;line-height:1.5}.panel{background:rgba(19,38,58,.96);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0}
+label{display:block;font-weight:650;margin:12px 0 7px}input,select{width:100%;padding:14px;border-radius:11px;border:1px solid #426078;background:#0b1b2b;color:var(--text);font:inherit}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}button,.link{border:0;border-radius:12px;padding:13px 15px;font:700 14px system-ui;cursor:pointer;text-decoration:none;display:inline-flex;justify-content:center;align-items:center}
+.primary{background:var(--accent);color:#06251c;width:100%;margin-top:16px}.secondary{background:#203b54;color:var(--text);border:1px solid var(--line)}
+.results{display:grid;gap:10px;margin-top:14px}.result{border:1px solid var(--line);border-radius:13px;padding:14px;background:#0e2031}.result h3{margin:0 0 6px;font-size:16px}.result p{margin:4px 0;color:var(--muted);font-size:13px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.actions a{font-size:13px;padding:10px}.status{color:var(--accent);font-size:13px;margin-top:10px}.notice{border-left:3px solid #e7b85c;padding-left:11px}
+@media(max-width:520px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main>
+<header class="brand"><div class="logo">🤖</div><div><h1>EmpregoBot AI</h1><div class="sub">Caçador de oportunidades — Brasil</div></div></header>
+<section class="panel">
+<h2 style="margin:0 0 5px">Configurar busca</h2><p class="small">Escolha a profissão e a região. O app prepara pesquisas em portais de emprego.</p>
+<label for="job">Profissão ou cargo</label><input id="job" placeholder="Ex.: operador de caixa, motorista..." autocomplete="off">
+<div class="grid"><div><label for="place">Cidade ou região</label><input id="place" value="Brasil" placeholder="Brasil inteiro"></div>
+<div><label for="kind">Modalidade</label><select id="kind"><option value="">Todas</option><option>Presencial</option><option>Híbrido</option><option>Remoto</option></select></div></div>
+<label for="salary">Salário mínimo (opcional)</label><input id="salary" inputmode="numeric" placeholder="Ex.: 2000">
+<button class="primary" id="search">🔎 Preparar busca de vagas</button><div id="status" class="status" aria-live="polite"></div>
+</section>
+<section class="panel">
+<h2 style="margin:0 0 5px">Alertas no Android</h2>
+<p class="small">Ative as notificações para permitir avisos neste aparelho. O alerta de teste confirma se o navegador tem permissão.</p>
+<button class="primary" id="notify">🔔 Ativar notificações</button>
+<div id="notifyStatus" class="status" aria-live="polite"></div>
+<p class="small notice">Importante: nesta versão, a busca ainda é aberta nos portais. Alertas automáticos de novas vagas, inclusive com o app fechado, dependem de conectar uma fonte de vagas e um servidor de notificações. Ativar a permissão, sozinho, não faz o robô monitorar a internet.</p>
+</section>
+<section class="panel"><h2 style="margin:0">Abrir pesquisas</h2><p class="small">Toque em um portal para conferir os anúncios, salários informados e candidatar-se diretamente no site.</p>
+<div id="results" class="results"><p class="small">Faça uma busca para gerar seus links.</p></div></section>
+<section class="panel"><h3 style="margin:0 0 8px">Instalar no celular</h3><p class="small">Depois que este pacote estiver publicado em um endereço HTTPS, abra-o no Chrome, toque no menu e escolha “Instalar app” ou “Adicionar à tela inicial”.</p></section>
+</main>
+<script>
+const portals=[
+{name:"Google — vagas",url:q=>"https://www.google.com/search?q="+encodeURIComponent(q+" vagas emprego salário")},
+{name:"Indeed",url:q=>"https://br.indeed.com/jobs?q="+encodeURIComponent(q)},
+{name:"InfoJobs",url:q=>"https://www.infojobs.com.br/vagas-de-emprego.aspx?"+new URLSearchParams({q})},
+{name:"LinkedIn",url:q=>"https://www.linkedin.com/jobs/search/?keywords="+encodeURIComponent(q)},
+{name:"Gupy",url:q=>"https://www.google.com/search?q="+encodeURIComponent("site:gupy.io/jobs "+q)},
+{name:"Emprega Brasil",url:q=>"https://www.google.com/search?q="+encodeURIComponent("Emprega Brasil vagas "+q)}
+];
+function build(){
+ const job=document.querySelector("#job").value.trim(),place=document.querySelector("#place").value.trim()||"Brasil",kind=document.querySelector("#kind").value,salary=document.querySelector("#salary").value.trim();
+ const status=document.querySelector("#status"),out=document.querySelector("#results");
+ if(!job){status.textContent="Digite uma profissão para começar.";document.querySelector("#job").focus();return}
+ const query=job+" "+place+(kind?" "+kind:"")+(salary?" salário acima de R$ "+salary:"");
+ out.innerHTML="";
+ portals.forEach(p=>{const card=document.createElement("article");card.className="result";const h=document.createElement("h3");h.textContent=p.name;const d=document.createElement("p");d.textContent="Pesquisa: "+query;const actions=document.createElement("div");actions.className="actions";const a=document.createElement("a");a.className="link secondary";a.textContent="Abrir pesquisa";a.href=p.url(query);a.target="_blank";a.rel="noopener";actions.append(a);card.append(h,d,actions);out.append(card)});
+ status.textContent="Links preparados. Confira a data, os requisitos e o salário em cada anúncio.";
+}
+document.querySelector("#search").addEventListener("click",build);
+document.querySelector("#job").addEventListener("keydown",e=>{if(e.key==="Enter")build()});
+document.querySelector("#notify").addEventListener("click",async()=>{
+ const s=document.querySelector("#notifyStatus");
+ if(!("Notification" in window)){s.textContent="Este navegador não oferece notificações web.";return}
+ if(!window.isSecureContext){s.textContent="As notificações exigem um site seguro (HTTPS). Publique o app em HTTPS para ativá-las.";return}
+ try{
+  const permission=await Notification.requestPermission();
+  if(permission==="granted"){new Notification("EmpregoBot AI",{body:"Notificações permitidas neste aparelho. Os alertas de novas vagas serão ativados quando a busca automática estiver conectada."});s.textContent="Permissão concedida. Ainda falta conectar a busca automática e o serviço de alertas."}
+  else{s.textContent="Permissão não concedida. Você pode alterar isso nas configurações do navegador."}
+ }catch(e){s.textContent="Não foi possível ativar as notificações neste navegador."}
+});
+if("serviceWorker" in navigator && location.protocol.startsWith("http")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}))}
+</script></body></html>
